@@ -1,83 +1,186 @@
-# 🎉 EventHive – Event & Ticket Booking Platform API
+# EventHive API
 
-A modular, strict TypeScript + Express 5 + PostgreSQL (`pg`) backend platform for managing community events, ticket reservations with seat-count inventory, and role-based event organization.
+EventHive is a REST API for discovering community events, managing event inventory, and booking tickets. It is built with TypeScript, Express, and PostgreSQL.
 
----
+## Features
 
-## 🔗 Important Links
+- Register and authenticate attendees and organizers using JWT.
+- Create, browse, search, update, and delete events.
+- Book tickets with seat availability and pricing handled by the API.
+- View booking history and cancel bookings before the event starts.
+- Restrict event management to the organizer who created each event.
+- Initialize the PostgreSQL tables automatically when the server starts.
 
-- **Live Deployment URL:** `<ADD_YOUR_LIVE_DEPLOYMENT_URL_HERE>`
-- **GitHub Repository:** `<ADD_YOUR_GITHUB_REPO_URL_HERE>`
-- **Technical Interview Video:** `<ADD_YOUR_GOOGLE_DRIVE_OR_YOUTUBE_UNLISTED_LINK_HERE>`
+## Tech stack
 
----
+- Node.js
+- TypeScript
+- Express 5
+- PostgreSQL with `pg`
+- JWT authentication and `bcrypt` password hashing
 
-## 🛠️ Tech Stack
+## Getting started
 
-- **Runtime:** Node.js (24.x LTS)
-- **Language:** TypeScript (`strict: true`)
-- **Framework:** Express 5.x
-- **Database:** PostgreSQL with native `pg` (`Pool`) and parameterized raw SQL queries
-- **Authentication & Security:** `bcrypt` + `jsonwebtoken` (JWT)
+### Prerequisites
 
----
+- Node.js and npm
+- A reachable PostgreSQL database
 
-## ⚙️ Local Setup Instructions
+### Install and configure
 
-1. **Clone the repository & install dependencies:**
-   ```bash
-   git clone <YOUR_GITHUB_REPO_URL>
-   cd <PROJECT_FOLDER>
-   npm install
-   ```
+```bash
+git clone https://github.com/Moez1913/scalable_backend.git
+cd scalable_backend
+npm install
+cp .env.example .env
+```
 
-2. **Configure environment variables:**
-   Copy `.env.example` to `.env` and fill in your values:
-   ```bash
-   cp .env.example .env
-   ```
-   Required variables:
-   - `PORT` (e.g. `8000`)
-   - `DATABASE_URL` (PostgreSQL connection string)
-   - `JWT_SECRET` (strong secret key)
-   - `JWT_EXPIRES_IN` (e.g. `7d`)
+Update `.env` with your database connection and a private JWT secret:
 
-3. **Run in development mode:**
-   ```bash
-   npm run dev
-   ```
+```env
+PORT=8000
+DATABASE_URL=postgresql://username:password@host:5432/eventhive?sslmode=require
+JWT_SECRET=replace_with_a_long_random_secret
+JWT_EXPIRES_IN=7d
+```
 
-4. **Build & run in production mode:**
-   ```bash
-   npm run build
-   npm start
-   ```
+`DATABASE_URL` can be a standard PostgreSQL connection string; use the SSL options required by your database provider. `PORT` defaults to `3000` if omitted. The server creates the `users`, `events`, and `bookings` tables at startup.
 
----
+### Run the API
 
-## 🌐 API Endpoints
+```bash
+npm run dev
+```
 
-Base URL: `/api/v1`
+The root endpoint can be used to check that the API is running:
+
+```bash
+curl http://localhost:8000/
+```
+
+## API
+
+Base path: `/api/v1`
+
+Successful responses use this shape:
+
+```json
+{
+  "success": true,
+  "message": "Events retrieved successfully",
+  "data": []
+}
+```
+
+Errors return `success: false` and a `message`; validation errors may also include an `errors` array. Protected routes accept the login token in the `Authorization` header as `Bearer <token>`.
 
 ### Authentication
+
 | Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/auth/signup` | Public | Register a new user (`attendee` default or `organizer`) |
-| `POST` | `/api/v1/auth/login` | Public | Log in and receive JWT token |
+| --- | --- | --- | --- |
+| `POST` | `/auth/signup` | Public | Register an attendee or organizer |
+| `POST` | `/auth/login` | Public | Log in and receive a JWT |
+
+Signup accepts `name`, `email`, and `password`. `role` is optional and defaults to `attendee`; the supported roles are `attendee` and `organizer`.
+
+```bash
+curl -X POST http://localhost:8000/api/v1/auth/signup \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Alex Morgan",
+    "email": "alex@example.com",
+    "password": "change-this-password",
+    "role": "organizer"
+  }'
+```
+
+```bash
+curl -X POST http://localhost:8000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"alex@example.com","password":"change-this-password"}'
+```
+
+Use the token returned by login for protected requests:
+
+```bash
+curl http://localhost:8000/api/v1/bookings \
+  -H "Authorization: Bearer <token>"
+```
 
 ### Events
+
 | Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/events` | Organizer | Create a new event |
-| `GET` | `/api/v1/events` | Public | Get all events (supports optional `?search=keyword`) |
-| `GET` | `/api/v1/events/:id` | Public | Get single event with organizer details |
-| `PATCH` | `/api/v1/events/:id` | Organizer (Owner) | Update event details & recalculate seats |
-| `DELETE` | `/api/v1/events/:id` | Organizer (Owner) | Delete event (blocked if confirmed bookings exist) |
+| --- | --- | --- | --- |
+| `POST` | `/events` | Organizer | Create an event |
+| `GET` | `/events` | Public | List events; optionally filter with `?search=keyword` |
+| `GET` | `/events/:id` | Public | Get an event with organizer details |
+| `PATCH` | `/events/:id` | Owning organizer | Update one or more event fields |
+| `DELETE` | `/events/:id` | Owning organizer | Delete an event if it has no confirmed bookings |
+
+Create-event request body:
+
+```json
+{
+  "title": "Community Tech Meetup",
+  "description": "An evening of talks and networking.",
+  "category": "Technology",
+  "date": "2027-05-20T18:00:00.000Z",
+  "location": "City Hall",
+  "total_seats": 120,
+  "price": 15
+}
+```
+
+All fields are required. `total_seats` must be a positive integer and `price` must be zero or greater. Event search matches the title and description.
+
+```bash
+curl -X POST http://localhost:8000/api/v1/events \
+  -H "Authorization: Bearer <organizer-token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Community Tech Meetup",
+    "description": "An evening of talks and networking.",
+    "category": "Technology",
+    "date": "2027-05-20T18:00:00.000Z",
+    "location": "City Hall",
+    "total_seats": 120,
+    "price": 15
+  }'
+```
+
+When updating `total_seats`, the new total cannot be lower than the number of confirmed tickets already booked.
 
 ### Bookings
+
 | Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/bookings` | Authenticated | Book tickets for an event |
-| `GET` | `/api/v1/bookings` | Authenticated | Get logged-in user's booking history |
-| `PATCH` | `/api/v1/bookings/:id/cancel` | Authenticated (Owner) | Cancel a booking and restore seats |
-# scalable_backend
+| --- | --- | --- | --- |
+| `POST` | `/bookings` | Authenticated user | Book tickets for a future event |
+| `GET` | `/bookings` | Authenticated user | List the current user's bookings |
+| `PATCH` | `/bookings/:id/cancel` | Booking owner | Cancel a booking before the event starts |
+
+Create a booking with a positive integer `event_id` and `tickets_booked`:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/bookings \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"event_id":1,"tickets_booked":2}'
+```
+
+The API checks available seats and calculates the total price. Organizers cannot book their own events. Cancelling a confirmed booking restores its seats.
+
+## Project structure
+
+```text
+src/
+├── config/       # Environment configuration and PostgreSQL setup
+├── middleware/   # Authentication and error handling
+├── module/
+│   ├── auth/     # Signup and login
+│   ├── bookings/ # Ticket booking and cancellation
+│   └── events/   # Event management and search
+├── types/        # Shared TypeScript types
+├── utils/        # Shared response and error helpers
+├── app.ts        # Express application and routes
+└── server.ts     # Database initialization and server startup
+```
