@@ -6,7 +6,9 @@ EventHive is a REST API for discovering community events, managing event invento
 
 - **Live API URL:** https://assingment-2-kappa.vercel.app
 - **GitHub Repository:** https://github.com/Moez1913/scalable_backend
-- **Interview Video:** `<ADD_YOUR_INTERVIEW_VIDEO_LINK_HERE>`
+- **Interview Video:**
+- video_1: https://youtu.be/NraB89BRSVQ
+ - video_2:https://youtu.be/_xaCPh8VE-M
 
 ## Features
 
