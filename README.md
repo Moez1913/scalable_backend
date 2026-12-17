@@ -2,6 +2,12 @@
 
 EventHive is a REST API for discovering community events, managing event inventory, and booking tickets. It is built with TypeScript, Express, and PostgreSQL.
 
+## Live Deployment & Links
+
+- **Live API URL:** https://assingment-2-kappa.vercel.app
+- **GitHub Repository:** https://github.com/Moez1913/scalable_backend
+- **Interview Video:** `<ADD_YOUR_INTERVIEW_VIDEO_LINK_HERE>`
+
 ## Features
 
 - Register and authenticate attendees and organizers using JWT.

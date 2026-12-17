@@ -48,6 +48,30 @@ export const initDb = async () => {
         updated_at TIMESTAMP DEFAULT NOW()
       )
     `);
+
+    // Migrate legacy bookings table if it was previously created with user_id instead of attendee_id
+    await pool.query(`
+      DO $$
+      BEGIN
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'bookings' AND column_name = 'user_id'
+        ) AND NOT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'bookings' AND column_name = 'attendee_id'
+        ) THEN
+          ALTER TABLE bookings RENAME COLUMN user_id TO attendee_id;
+        END IF;
+      END $$;
+    `);
+
+    // Ensure bookings.event_id uses ON DELETE CASCADE so events with only cancelled bookings can be deleted
+    await pool.query(`
+      ALTER TABLE bookings
+      DROP CONSTRAINT IF EXISTS bookings_event_id_fkey,
+      ADD CONSTRAINT bookings_event_id_fkey
+        FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+    `);
   } catch (error) {
     console.error("Error initializing database:", error);
     throw error;
